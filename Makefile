@@ -6,7 +6,7 @@ LDFLAGS += -L$(DEPS)/lib/$(shell $(CXX) -dumpmachine)
 else
 LOG_LIBS = -lspdlog -lfmt
 endif
-CORE =
+CORE = build/history.o
 all: build/owngit
 build/%.o: src/%.cpp
 	mkdir -p build
