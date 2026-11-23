@@ -15,6 +15,8 @@ void run(const Args& args)
         std::cout << (files(".") == latest(count) ? "Чисто" : "Есть изменения") << '\n';
     } else if (args.size() == 2 && args[0] == "commit") {
         commit(count, args[1]);
+    } else if (args.size() == 2 && args[0] == "checkout") {
+        checkout(count, args[1]);
     } else if (args == Args{"log"}) {
         for (auto& c : list) {
             std::cout << c.id << " " << c.message << '\n';

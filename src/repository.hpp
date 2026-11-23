@@ -1,5 +1,6 @@
 #pragma once
 #include "history.hpp"
+#include "stack.hpp"
 #include <ctime>
 #include <fstream>
 #include <map>
@@ -72,5 +73,38 @@ inline void commit(int count, const std::string& message)
     } catch (...) {
         fs::remove_all(temp);
         throw;
+    }
+}
+
+/// Вернуть содержимое версии как рабочие изменения. История остаётся на месте.
+inline void checkout(int count, const std::string& number)
+{
+    int id = std::stoi(number);
+    if (id < 1 || id > count || std::to_string(id) != number) {
+        throw std::runtime_error("Нет такой версии");
+    }
+    auto current = files(".");
+    if (current != latest(count)) {
+        throw std::runtime_error("Сначала сохраните изменения");
+    }
+    auto dir = snapshot(id) / "data";
+    auto target = files(dir);
+    Stack<fs::path> obsolete;
+    for (const auto& [name, data] : current) {
+        if (!target.contains(name)) {
+            obsolete.push(name);
+        }
+    }
+    for (const auto& [name, data] : target) {
+        if (!current.contains(name)
+            && fs::symlink_status(name).type() != fs::file_type::not_found) {
+            throw std::runtime_error("Путь занят: " + name.string());
+        }
+    }
+    for (const auto& [name, data] : target) {
+        fs::copy_file(dir / name, name, fs::copy_options::overwrite_existing);
+    }
+    while (!obsolete.empty()) {
+        fs::remove(obsolete.pop());
     }
 }
