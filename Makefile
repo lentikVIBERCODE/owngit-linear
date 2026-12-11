@@ -14,3 +14,9 @@ build/%.o: src/%.cpp
 build/owngit: $(CORE) build/main.o
 	$(CXX) $^ $(LDFLAGS) $(LOG_LIBS) -pthread -o $@
 -include build/*.d
+build/tests: tests/tests.cpp $(CORE) src/*.hpp
+	$(CXX) $(CXXFLAGS) $< $(CORE) $(LDFLAGS) -lgtest_main -lgtest -pthread -o $@
+test: build/tests build/owngit
+	./build/tests
+	bash tests/cli.sh
+.PHONY: all test
