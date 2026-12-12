@@ -1,4 +1,5 @@
-#pragma once
+#ifndef REPOSITORY_HPP
+#define REPOSITORY_HPP
 #include "history.hpp"
 #include "stack.hpp"
 #include <ctime>
@@ -108,3 +109,4 @@ inline void checkout(int count, const std::string& number)
         fs::remove(obsolete.pop());
     }
 }
+#endif

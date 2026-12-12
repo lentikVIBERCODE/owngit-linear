@@ -27,6 +27,7 @@ void show(const History& list, const std::string& filter = "")
 }
 void run(const Args& args)
 {
+    constexpr std::size_t FILE_COMMAND_SIZE = 3;
     spdlog::info("Команда {}", args.at(0));
     if (args == Args{"init"}) {
         if (!fs::create_directory(ROOT)) {
@@ -38,7 +39,7 @@ void run(const Args& args)
         std::cout << HELP << '\n';
         return;
     }
-    if (args.size() == 3 && args[0] == "--load") {
+    if (args.size() == FILE_COMMAND_SIZE && args[0] == "--load") {
         return show(formatOf(args[1]).load(args[2]));
     }
     auto list = history();
@@ -53,7 +54,7 @@ void run(const Args& args)
         show(list);
     } else if (args.size() == 2 && args[0] == "search" && !args[1].empty()) {
         show(list, args[1]);
-    } else if (args.size() == 3 && args[0] == "export") {
+    } else if (args.size() == FILE_COMMAND_SIZE && args[0] == "export") {
         formatOf(args[1]).save(args[2], list);
     } else {
         throw std::runtime_error(HELP);

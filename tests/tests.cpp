@@ -26,7 +26,7 @@ TEST_F(Repo, LinearRestore)
     std::ofstream("a") << "one";
     commit(0, "first");
     std::ofstream("a") << "two";
-    std::ofstream("b");
+    ASSERT_TRUE(std::ofstream("b").is_open());
     commit(1, "second");
     checkout(2, "1");
     EXPECT_FALSE(fs::exists("b"));
@@ -48,7 +48,7 @@ TEST_F(Repo, Dirty)
 TEST_F(Repo, InvalidCommit)
 {
     EXPECT_THROW(commit(0, "empty"), std::runtime_error);
-    std::ofstream("a");
+    ASSERT_TRUE(std::ofstream("a").is_open());
     EXPECT_THROW(commit(0, " "), std::runtime_error);
     EXPECT_TRUE(history().empty());
 }
@@ -59,7 +59,7 @@ TEST_F(Repo, Formats)
     BinaryFile().save("bin", list);
     EXPECT_EQ(TextFile().load("text"), list);
     EXPECT_EQ(BinaryFile().load("bin"), list);
-    fs::resize_file("bin", 3);
+    fs::resize_file("bin", sizeof(int) - 1);
     EXPECT_THROW((void)BinaryFile().load("bin"), std::runtime_error);
 }
 TEST_F(Repo, RejectBranch)

@@ -20,3 +20,8 @@ test: build/tests build/owngit
 	./build/tests
 	bash tests/cli.sh
 .PHONY: all test
+
+# Совместимость Clang с fmt 9 только при статическом анализе.
+.PHONY: tidy
+tidy:
+	clang-tidy --warnings-as-errors='*' src/*.cpp tests/*.cpp -- $(CXXFLAGS) -DFMT_CONSTEVAL=
