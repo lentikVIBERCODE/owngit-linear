@@ -1,4 +1,4 @@
-CXXFLAGS = -std=c++20 -Wall -Wextra -Wpedantic -g -Isrc
+CXXFLAGS = -std=c++20 -Wall -Wextra -Wpedantic -g -ffile-prefix-map="$(CURDIR)"=. -Isrc
 DEPS = build/deps/usr
 ifneq ($(wildcard $(DEPS)/include/spdlog),)
 CXXFLAGS += -isystem $(DEPS)/include -DFMT_HEADER_ONLY
