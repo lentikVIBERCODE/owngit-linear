@@ -93,3 +93,35 @@ cmp "long name" ".owngit/1/data/long name"
 printf '2\n8\n2000-01-01\n1\n0\n0\n' | "$app" | grep 'after'
 "$app" commit restored
 "$app" verify | grep 'Проверено снимков: 3'
+
+# Архив переносится в папку без репозитория.
+mkdir source
+cd source
+"$app" init
+touch empty
+printf 'текст без перевода строки' > "имя файла"
+head -c 65536 /dev/zero > zeros
+printf '\000\377\200\001' > binary
+"$app" commit sample
+"$app" compress 1 ../test.ogh
+test "$(stat -c %s ../test.ogh)" -lt 65536
+reject compress 1 ../test.ogh
+reject compress 1 .owngit/1/data/bad
+reject compress 2 ../bad.ogh
+mkdir ../outside
+cd ../outside
+"$app" decompress ../test.ogh extracted
+diff -r ../source/.owngit/1/data extracted
+reject decompress ../test.ogh extracted
+head -c -1 ../test.ogh > broken
+reject decompress broken incomplete
+test ! -e incomplete
+cp ../test.ogh damaged
+printf x >> damaged
+reject decompress damaged incomplete
+cd ../source
+rm empty "имя файла" zeros binary
+"$app" commit empty
+printf '1\n8\n2\n../empty.ogh\n9\n../empty.ogh\n../empty-dir\n0\n0\n' | "$app" >/dev/null
+diff -r .owngit/2/data ../empty-dir
+"$app" verify | grep 'Проверено снимков: 2'

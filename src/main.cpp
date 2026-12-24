@@ -1,5 +1,6 @@
 #include "diff.hpp"
 #include "filters.hpp"
+#include "huffman.hpp"
 #include "inspector.hpp"
 #include "integrity.hpp"
 #include "restore.hpp"
@@ -23,6 +24,8 @@ const std::string HELP = R"(owngit [--level debug|info|warn|error] [--file-log] 
   show N               показать файлы и описание версии
   diff N M             сравнить две версии
   checkout N           восстановить всю папку из версии N
+  compress N АРХИВ     сжать снимок по Хаффману
+  decompress АРХИВ ПАПКА  распаковать снимок в новую папку
   restore N ФАЙЛ       восстановить один файл из версии N
   export txt|bin ПУТЬ  сохранить описания версий
   --load txt|bin ПУТЬ  прочитать описания из файла)";
@@ -63,10 +66,18 @@ void run(const Args& args)
     if (args.size() == FILE_COMMAND_SIZE && args[0] == "--load") {
         return show(formatOf(args[1]).load(args[2]));
     }
+    if (args.size() == FILE_COMMAND_SIZE && args[0] == "decompress") {
+        decompressSnapshot(args[1], args[2]);
+        std::cout << "Файлы извлечены в " << args[2] << '\n';
+        return;
+    }
     auto list = history();
     int count = static_cast<int>(list.size());
     if (args == Args{"status"}) {
         printStatus(std::cout, count);
+    } else if (args.size() == FILE_COMMAND_SIZE && args[0] == "compress") {
+        compressSnapshot(version(list, args[1]).id, args[2]);
+        std::cout << "Архив создан: " << fs::file_size(args[2]) << " байт\n";
     } else if (args == Args{"stats"}) {
         printStatistics(std::cout, statistics(list));
     } else if (args.size() == 2 && args[0] == "show") {
@@ -135,7 +146,8 @@ void menu()
         }
         Args commands =
             group == "1"
-                ? Args{"init", "status", "commit", "stats", "verify", "verify --init", "restore"}
+                ? Args{"init",          "status",  "commit",   "stats",     "verify",
+                       "verify --init", "restore", "compress", "decompress"}
                 : Args{"log", "search", "checkout", "export", "--load", "show", "diff", "фильтр"};
         while (std::cin) {
             for (size_t i = 0; i < commands.size(); ++i) {
@@ -152,6 +164,12 @@ void menu()
             }
             auto cmd = commands[choice[0] - '1'];
             Args args{cmd};
+            if (cmd == "compress") {
+                args = {cmd, ask("Номер версии"), ask("Новый архив")};
+            }
+            if (cmd == "decompress") {
+                args = {cmd, ask("Архив"), ask("Новая папка")};
+            }
             if (cmd == "restore") {
                 args = {cmd, ask("Номер версии"), ask("Имя файла")};
             }
