@@ -37,3 +37,59 @@ reject log --limit 1 --limit 2
 reject show 3
 reject diff 1 x
 printf '2\n7\n1\n2\n0\n0\n' | "$app" | grep '^+ three'
+
+"$app" verify | grep 'Проверено снимков: 2'
+printf 'local' > added
+"$app" restore 1 note
+test "$(cat added)" = local
+cmp note .owngit/1/data/note
+reject restore 2 note
+reject restore 1 ../note
+reject restore 1 .owngit
+reject restore 1 missing
+ln -s note link
+reject restore 1 link
+rm note
+"$app" restore 2 note
+cmp note .owngit/2/data/note
+"$app" restore 1 old
+test -f old
+"$app" commit third
+"$app" show 3 | grep 'родитель 2'
+"$app" verify | grep 'Проверено снимков: 3'
+
+# Имитируем старый снимок без контрольных сумм.
+rm .owngit/checksums/1
+reject verify
+reject restore 1 note
+"$app" verify --init | grep 'Создано отчётов: 1'
+"$app" verify
+printf '1' >> .owngit/1/data/note
+reject verify
+reject verify --init
+reject restore 1 note
+reject checkout 1
+cmp note .owngit/3/data/note
+printf 'one\ntwo\n' > .owngit/1/data/note
+"$app" verify
+mv .owngit/2 .owngit/backup
+reject verify
+reject commit gap
+mv .owngit/backup .owngit/2
+printf '1' >> .owngit/2/info
+reject verify
+
+# Отдельная история для проверки больших файлов и меню восстановления.
+mkdir more
+cd more
+"$app" init
+seq 1 2500 > "long name"
+"$app" commit before
+seq 2 2501 > "long name"
+"$app" commit after
+"$app" diff 1 2 | grep 'полная замена'
+printf '1\n7\n1\nlong name\n0\n0\n' | "$app" | grep 'Восстановлен файл'
+cmp "long name" ".owngit/1/data/long name"
+printf '2\n8\n2000-01-01\n1\n0\n0\n' | "$app" | grep 'after'
+"$app" commit restored
+"$app" verify | grep 'Проверено снимков: 3'

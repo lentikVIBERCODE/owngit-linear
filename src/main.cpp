@@ -1,14 +1,31 @@
 #include "diff.hpp"
 #include "filters.hpp"
 #include "inspector.hpp"
+#include "integrity.hpp"
+#include "restore.hpp"
 #include "statistics.hpp"
 #include <iostream>
 #include <spdlog/sinks/basic_file_sink.h>
 #include <spdlog/spdlog.h>
 using Args = std::vector<std::string>;
-const std::string HELP = "init | status | commit ТЕКСТ | log [--limit N] [--since ГГГГ-ММ-ДД] | "
-                         "search ТЕКСТ | checkout N | export "
-                         "txt/bin ПУТЬ | --load txt/bin ПУТЬ | show N | stats | diff N M";
+const std::string HELP = R"(owngit [--level debug|info|warn|error] [--file-log] КОМАНДА
+Без аргументов открывается меню.
+
+  init                 создать хранилище
+  status               показать добавленные, изменённые и удалённые файлы
+  commit ТЕКСТ         сохранить рабочую папку
+  stats                показать объём и число снимков
+  verify               проверить целостность истории
+  verify --init        создать недостающие суммы для проверенных вручную снимков
+  log [--limit N] [--since ГГГГ-ММ-ДД]
+                       вывести историю от новых версий к старым
+  search ТЕКСТ         найти текст в сообщениях
+  show N               показать файлы и описание версии
+  diff N M             сравнить две версии
+  checkout N           восстановить всю папку из версии N
+  restore N ФАЙЛ       восстановить один файл из версии N
+  export txt|bin ПУТЬ  сохранить описания версий
+  --load txt|bin ПУТЬ  прочитать описания из файла)";
 const HistoryFile& formatOf(const std::string& name)
 {
     static TextFile text;
@@ -57,8 +74,33 @@ void run(const Args& args)
     } else if (args.size() == FILE_COMMAND_SIZE && args[0] == "diff") {
         printDiff(std::cout, version(list, args[1]).id, version(list, args[2]).id);
     } else if (args.size() == 2 && args[0] == "commit") {
+        checkSequence(count);
+        if (count && !checkSnapshot(count)) {
+            spdlog::warn("У предыдущей версии нет контрольных сумм");
+        }
         commit(count, args[1]);
+        try {
+            saveChecksums(count + 1);
+        } catch (const std::exception& e) {
+            throw std::runtime_error(
+                "Коммит сохранён без контрольных сумм. После проверки выполните verify --init. "
+                + std::string(e.what()));
+        }
+    } else if (args == Args{"verify"} || args == Args{"verify", "--init"}) {
+        verifyHistory(std::cout, list, args.size() == 2);
+    } else if (args.size() == FILE_COMMAND_SIZE && args[0] == "restore") {
+        restoreFile(count, version(list, args[1]).id, args[2]);
+        std::cout << "Восстановлен файл " << args[2] << '\n';
     } else if (args.size() == 2 && args[0] == "checkout") {
+        checkSequence(count);
+        int target = version(list, args[1]).id;
+        bool verified = checkSnapshot(target);
+        if (count != target) {
+            verified = checkSnapshot(count) && verified;
+        }
+        if (!verified) {
+            spdlog::warn("Старый снимок без контрольных сумм");
+        }
         checkout(count, args[1]);
     } else if (args[0] == "log") {
         show(filterHistory(list, {args.begin() + 1, args.end()}));
@@ -91,9 +133,10 @@ void menu()
             std::cout << "Введите 0, 1 или 2\n";
             continue;
         }
-        Args commands = group == "1" ? Args{"init", "status", "commit", "stats"}
-                                     : Args{"log",    "search", "checkout", "export",
-                                            "--load", "show",   "diff",     "фильтр"};
+        Args commands =
+            group == "1"
+                ? Args{"init", "status", "commit", "stats", "verify", "verify --init", "restore"}
+                : Args{"log", "search", "checkout", "export", "--load", "show", "diff", "фильтр"};
         while (std::cin) {
             for (size_t i = 0; i < commands.size(); ++i) {
                 std::cout << i + 1 << " " << commands[i] << "  ";
@@ -109,6 +152,15 @@ void menu()
             }
             auto cmd = commands[choice[0] - '1'];
             Args args{cmd};
+            if (cmd == "restore") {
+                args = {cmd, ask("Номер версии"), ask("Имя файла")};
+            }
+            if (cmd == "verify --init") {
+                if (ask("Принять снимки без сумм за исходные? (да/нет)") != "да") {
+                    continue;
+                }
+                args = {"verify", "--init"};
+            }
             if (cmd == "commit" || cmd == "search") {
                 args.push_back(ask("Текст"));
             }
