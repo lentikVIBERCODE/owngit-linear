@@ -6,7 +6,7 @@ LDFLAGS += -L$(DEPS)/lib/$(shell $(CXX) -dumpmachine)
 else
 LOG_LIBS = -lspdlog -lfmt
 endif
-CORE = build/history.o
+CORE = $(patsubst src/%.cpp,build/%.o,$(filter-out src/main.cpp,$(wildcard src/*.cpp)))
 all: build/owngit
 build/%.o: src/%.cpp
 	mkdir -p build
@@ -19,6 +19,7 @@ build/tests: tests/tests.cpp $(CORE) src/*.hpp
 test: build/tests build/owngit
 	./build/tests
 	bash tests/cli.sh
+	bash tests/extensions.sh
 .PHONY: all test
 
 # Совместимость Clang с fmt 9 только при статическом анализе.

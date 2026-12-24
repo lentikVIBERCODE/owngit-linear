@@ -1,10 +1,14 @@
-#include "repository.hpp"
+#include "diff.hpp"
+#include "filters.hpp"
+#include "inspector.hpp"
+#include "statistics.hpp"
 #include <iostream>
 #include <spdlog/sinks/basic_file_sink.h>
 #include <spdlog/spdlog.h>
 using Args = std::vector<std::string>;
-const std::string HELP = "init | status | commit ТЕКСТ | log | search ТЕКСТ | checkout N | export "
-                         "txt/bin ПУТЬ | --load txt/bin ПУТЬ";
+const std::string HELP = "init | status | commit ТЕКСТ | log [--limit N] [--since ГГГГ-ММ-ДД] | "
+                         "search ТЕКСТ | checkout N | export "
+                         "txt/bin ПУТЬ | --load txt/bin ПУТЬ | show N | stats | diff N M";
 const HistoryFile& formatOf(const std::string& name)
 {
     static TextFile text;
@@ -45,13 +49,19 @@ void run(const Args& args)
     auto list = history();
     int count = static_cast<int>(list.size());
     if (args == Args{"status"}) {
-        std::cout << (files(".") == latest(count) ? "Чисто" : "Есть изменения") << '\n';
+        printStatus(std::cout, count);
+    } else if (args == Args{"stats"}) {
+        printStatistics(std::cout, statistics(list));
+    } else if (args.size() == 2 && args[0] == "show") {
+        printVersion(std::cout, version(list, args[1]));
+    } else if (args.size() == FILE_COMMAND_SIZE && args[0] == "diff") {
+        printDiff(std::cout, version(list, args[1]).id, version(list, args[2]).id);
     } else if (args.size() == 2 && args[0] == "commit") {
         commit(count, args[1]);
     } else if (args.size() == 2 && args[0] == "checkout") {
         checkout(count, args[1]);
-    } else if (args == Args{"log"}) {
-        show(list);
+    } else if (args[0] == "log") {
+        show(filterHistory(list, {args.begin() + 1, args.end()}));
     } else if (args.size() == 2 && args[0] == "search" && !args[1].empty()) {
         show(list, args[1]);
     } else if (args.size() == FILE_COMMAND_SIZE && args[0] == "export") {
@@ -81,8 +91,9 @@ void menu()
             std::cout << "Введите 0, 1 или 2\n";
             continue;
         }
-        Args commands = group == "1" ? Args{"init", "status", "commit"}
-                                     : Args{"log", "search", "checkout", "export", "--load"};
+        Args commands = group == "1" ? Args{"init", "status", "commit", "stats"}
+                                     : Args{"log",    "search", "checkout", "export",
+                                            "--load", "show",   "diff",     "фильтр"};
         while (std::cin) {
             for (size_t i = 0; i < commands.size(); ++i) {
                 std::cout << i + 1 << " " << commands[i] << "  ";
@@ -101,7 +112,21 @@ void menu()
             if (cmd == "commit" || cmd == "search") {
                 args.push_back(ask("Текст"));
             }
-            if (cmd == "checkout") {
+            if (cmd == "diff") {
+                args = {cmd, ask("От версии"), ask("До версии")};
+            }
+            if (cmd == "фильтр") {
+                args = {"log"};
+                auto date = ask("С даты ГГГГ-ММ-ДД (Enter — все)");
+                auto limit = ask("Количество (Enter — все)");
+                if (!date.empty()) {
+                    args.insert(args.end(), {"--since", date});
+                }
+                if (!limit.empty()) {
+                    args.insert(args.end(), {"--limit", limit});
+                }
+            }
+            if (cmd == "checkout" || cmd == "show") {
                 args.push_back(ask("Номер"));
             }
             if (cmd == "export" || cmd == "--load") {
